@@ -53,7 +53,6 @@ feat_cols = c("#F0F0F0", "#EFFAB6", "#69C6BE", "#007BB7", "#121D60")
 cols_cluster = c( "#7F7F7F", "#FFC000", "#70AD47", "#337f01", "#CD00CF", "#265401","#800080")
 
 
-
 ########################################################
 ########################################################
 # Section I : compare the scRNA-seq embryo data with the mNTO
@@ -683,7 +682,6 @@ if(Test_Seurat_dataIntegration){
          width = 18, height = 8)
   
   
-  
   Idents(ref.list) <- "celltype"
   
   nk.markers <- FindConservedMarkers(ref.list, ident.1 = "NK", grouping.var = "stim", verbose = FALSE)
@@ -697,8 +695,166 @@ if(Test_Seurat_dataIntegration){
   DotPlot(ref.list, features = markers.to.plot, cols = c('blue', 'red'), dot.scale = 8, split.by = "stim") + RotatedAxis()
   
   
-  
 }
+
+
+########################################################
+########################################################
+# Section II: check the BMP ligand expression and signal activity in scRNA-seq data
+# and Pax6 vs FoxA2 transcript count ratio for 2xTetOn justification
+########################################################
+########################################################
+aa = readRDS(file = paste0(RdataDir, 
+                           'seuratObj_clustersFiltered_umap_RAsamples_selectUMAPparam_clusters_4save.rds'))
+
+aa$celltypes[which(aa$clusters == 2)] = 'Head'
+aa$celltypes[which(aa$clusters == 3)] = 'pFP'
+aa$celltypes[which(aa$clusters == 5)] = 'eNP'
+aa$celltypes[which(aa$clusters == 1)] = 'c1'
+aa$celltypes[which(aa$clusters == 7)] = 'NP'
+aa$celltypes[which(aa$clusters == 6)] = 'FP'
+aa$celltypes[which(aa$clusters == 4)] = 'c5'
+
+DimPlot(aa, group.by = c('clusters', 'celltypes'), label = TRUE, repel = TRUE)
+
+FeaturePlot(aa, features = c('Bmp4', 'Bmp7', 'Bmp1', 'Bmp2', 'Bmp3', 'Bmp5'), ncol = 3)
+
+ggsave(paste0(resDir, '/mNTOs_FeaturePlots_BMPs_ligandExpressions.pdf'), 
+       width = 18, height = 10)
+
+
+bmp_signature <- list(BMP_response = 
+                        c("Id1", "Id2", "Id3", "Smad6", 'Tlx2', 'Prdm1', 'Prdm4')
+                      )
+
+aa <- UCell::AddModuleScore_UCell(
+  aa, features = bmp_signature,
+  ncores = 4
+)
+
+FeaturePlot(aa, features = "BMP_response_UCell", min.cutoff = 0.2) +
+  scale_color_viridis_c(direction = -1)
+
+ggsave(paste0(resDir, '/mNTOs_BMPs_responseUcell.pdf'), 
+       width = 10, height = 6)
+
+
+
+##########################################
+# check also the BMP activity in embryo 
+##########################################
+ref = readRDS(file = paste0(RdataDir, 'seuratObject_EmbryoAtlasData_subset_celltypes_FoxA2.Pax6.rds'))
+
+DimPlot(ref, group.by = c( 'celltype'), label = TRUE, repel = TRUE)
+
+FeaturePlot(ref, features = c('Bmp4', 'Bmp7', 'Bmp1', 'Bmp2', 'Bmp3', 'Bmp5'), ncol = 3)
+
+ggsave(paste0(resDir, '/mNTOs_FeaturePlots_BMPs_ligandExpressions.pdf'), 
+       width = 18, height = 10)
+
+
+bmp_signature <- list(BMP_response = 
+                        c("Id1", "Id2", "Id3", "Smad6", 'Tlx2', 'Prdm1', 'Prdm4')
+)
+
+aa <- UCell::AddModuleScore_UCell(
+  aa, features = bmp_signature,
+  ncores = 4
+)
+
+FeaturePlot(aa, features = "BMP_response_UCell", min.cutoff = 0.2) +
+  scale_color_viridis_c(direction = -1)
+
+ggsave(paste0(resDir, '/mNTOs_BMPs_responseUcell.pdf'), 
+       width = 10, height = 6)
+
+
+
+
+##########################################
+# calculate the 1:5 ratio of FoxA2 to Pax6 transgene concentration for 2xTetOn  
+##########################################
+p1 = FeatureScatter(aa, feature1 = "Pax6", feature2 = "Foxa2", group.by = "condition", 
+                    smooth = FALSE, shuffle = TRUE)
+
+p2 = FeatureScatter(aa, feature1 = "Pax6", feature2 = "Foxa2", group.by = "celltypes", 
+                    smooth = FALSE)
+
+## see help from https://github.com/satijalab/seurat/issues/3544
+data <- FetchData(aa, vars = c('Pax6', 'Foxa2'), cells = colnames(aa)[which(aa$celltypes == 'Head')])
+
+ratios = data[, 1]/data[, 2]
+ratios = ratios[which(!is.na(ratios) & ratios != Inf)]
+
+
+avgs = AggregateExpression(aa, features = c('Pax6', 'Foxa2'),  group.by = "celltypes", 
+                           normalization.method = "LogNormalize",
+                           scale.factor = 10000,
+                           margin = 1)
+avgs = data.frame(avgs$RNA)
+
+ratios = (avgs[1, ]/(3600))/(avgs[2, ]/2100)
+
+ratios = (avgs[1, ])/(avgs[2, ])
+
+ratios = data.frame(celltype = names(ratios), ratio = t(ratios)[, 1])
+
+ratios$celltype = factor(ratios$celltype, levels = c('c1', 'Head', 'eNP', 'pFP', 'c5', 'NP', 'FP'))
+
+ggplot(data=ratios, aes(x=celltype, y=ratio, fill=celltype)) +
+  geom_bar(stat="identity") +
+  #geom_text(aes(label=condition), vjust=1.6, color="white", size=3.5)+
+  #scale_fill_manual(values=cols_sel) +
+  theme_classic() +
+  theme(axis.text.x = element_text(angle = 0, size = 10, vjust = 0.4),
+        axis.text.y = element_text(angle = 45, size = 10)) +
+  labs( x = '', y = 'ratio of Pax6 to FoxA2' )
+
+ggsave(filename = paste0(resDir, '/scRNAseq_RAsamples_Pax6_FoxA2_ratios.pdf'), 
+       width = 8, height = 5)
+
+
+
+### check the bulk data 
+## transcript length
+annots = read.delim('/groups/tanaka/People/current/jiwang/Genomes/mouse/mm10_ens/ens_BioMart_GRCm38.p6.txt', sep = '\t', 
+                    header = TRUE)
+annots = annots[which(annots$Gene.type == 'protein_coding' & 
+                        annots$GENCODE.basic.annotation == 'GENCODE basic'), ]
+
+
+ll_foxa2 = median(annots$Transcript.length..including.UTRs.and.CDS.[which(annots$Gene.name == 'Foxa2')])
+ll_pax6 = median(annots$Transcript.length..including.UTRs.and.CDS.[which(annots$Gene.name == 'Pax6')])
+
+
+load(file = paste0(resDir, '/RNAseq_timeSeries_sortedDay5_count_design_geneSymbol_dds.Rdata'))
+fpm = fpm(dds, robust = TRUE)
+fpm_sel = fpm[match(c('Pax6', 'Foxa2'), rownames(fpm)), ]
+
+df = data.frame(sample = colnames(fpm_sel), pax6 = fpm_sel[1, ],
+                foxa2 = fpm_sel[2, ], ratio = fpm_sel[1, ]/fpm_sel[2, ]/(ll_pax6/ll_foxa2))
+#df$sample = rownames(df)
+
+df = df[grep('_RA', df$sample), ]
+df = df[grep('AF_|GFP', df$sample, invert = TRUE), ]
+
+df$condition = sapply(df$sample, 
+                      function(x){x = unlist(strsplit(as.character(x), '_')); paste0(x[-length(x)], collapse = '_')})
+
+ggplot(data=df, aes(x=sample, y=ratio, fill=condition)) +
+  geom_bar(stat="identity") +
+  #geom_text(aes(label=condition), vjust=1.6, color="white", size=3.5)+
+  #scale_fill_manual(values=cols_sel) +
+  theme_classic() +
+  geom_hline(yintercept = 5 , 
+             color = "red", size=1.) + 
+  theme(axis.text.x = element_text(angle = 90, size = 10, vjust = 0.4),
+        axis.text.y = element_text(angle = 0, size = 10)) +
+  labs( x = '', y = 'ratio of Pax6 to FoxA2' )
+
+ggsave(filename = paste0(resDir, '/ElenaG_bulkRNAseq_Pax6_FoxA2_ratios.pdf'), 
+       width = 16, height = 6)
+
 
 
 
