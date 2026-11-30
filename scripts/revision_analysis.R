@@ -722,7 +722,6 @@ FeaturePlot(aa, features = c('Bmp4', 'Bmp7', 'Bmp1', 'Bmp2', 'Bmp3', 'Bmp5'), nc
 ggsave(paste0(resDir, '/mNTOs_FeaturePlots_BMPs_ligandExpressions.pdf'), 
        width = 18, height = 10)
 
-
 bmp_signature <- list(BMP_response = 
                         c("Id1", "Id2", "Id3", "Smad6", 'Tlx2', 'Prdm1', 'Prdm4')
                       )
@@ -741,33 +740,53 @@ ggsave(paste0(resDir, '/mNTOs_BMPs_responseUcell.pdf'),
 
 
 ##########################################
-# check also the BMP activity in embryo 
+# check the BMP activity in embryo 
 ##########################################
 ref = readRDS(file = paste0(RdataDir, 'seuratObject_EmbryoAtlasData_subset_celltypes_FoxA2.Pax6.rds'))
 
-DimPlot(ref, group.by = c( 'celltype'), label = TRUE, repel = TRUE)
+p1 = DimPlot(ref, group.by = c( 'celltype'), label = TRUE, repel = TRUE)
+
+p2 = FeaturePlot(ref, features = c('Foxa2', 'Pax6'))
+
+p1 / p2
+
+ggsave(paste0(resDir, '/mouseEmbryo_subsetCellTypes_FoxA2.Pax6.pdf'), 
+       width = 14, height = 12)
+
+
+celltype_sels = c('Epiblast', 'Caudal neurectoderm', 'Rostral neurectoderm', 
+                  'Forebrain/Midbrain/Hindbrain')
+mm = match(ref$celltype, celltype_sels)
+ref = subset(ref, cells = colnames(ref)[which(!is.na(mm))])
+
+ref = RunUMAP(ref, reduction = "pca.corrected", dims = 1:30, n.neighbors = 30, 
+              min.dist = 0.1, return.model = TRUE) 
+
+DimPlot(ref, reduction = "umap", 
+        group.by = c("celltype"), label = TRUE,
+        repel = TRUE, raster=FALSE) 
+
+FeaturePlot(ref, features = c('Foxa2', 'Pax6'))
 
 FeaturePlot(ref, features = c('Bmp4', 'Bmp7', 'Bmp1', 'Bmp2', 'Bmp3', 'Bmp5'), ncol = 3)
 
-ggsave(paste0(resDir, '/mNTOs_FeaturePlots_BMPs_ligandExpressions.pdf'), 
+ggsave(paste0(resDir, '/mouse_Embryo_FeaturePlots_BMPs_ligandExpressions.pdf'), 
        width = 18, height = 10)
-
 
 bmp_signature <- list(BMP_response = 
                         c("Id1", "Id2", "Id3", "Smad6", 'Tlx2', 'Prdm1', 'Prdm4')
 )
 
-aa <- UCell::AddModuleScore_UCell(
-  aa, features = bmp_signature,
+ref <- UCell::AddModuleScore_UCell(
+  ref, features = bmp_signature,
   ncores = 4
 )
 
-FeaturePlot(aa, features = "BMP_response_UCell", min.cutoff = 0.2) +
+FeaturePlot(ref, features = "BMP_response_UCell", min.cutoff = 0.2) +
   scale_color_viridis_c(direction = -1)
 
-ggsave(paste0(resDir, '/mNTOs_BMPs_responseUcell.pdf'), 
+ggsave(paste0(resDir, '/mouse_Embryo_BMPs_responseUcell.pdf'), 
        width = 10, height = 6)
-
 
 
 
