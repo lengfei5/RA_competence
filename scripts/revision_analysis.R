@@ -108,8 +108,14 @@ DotPlot(aa, group.by = "clusters", features = genes.to.plot) +
 ##########################################
 # prepare the mouse gastrulation data  
 ##########################################
+## Marioni et al. 2019
 bb = readRDS(file = paste0('/groups/tanaka/Collaborations/Jingkui-Hannah/RA_competence/scRNAseq_mNT/saved_seuratObj/',
                            'seuratObject_EmbryoAtlasData_all36sample.rds'))
+
+## Chan et al., 2019
+bb = readRDS(file = paste0(RdataDir, "seuratObject_mm10_mouse_gastrulation_Chan.et.al_", 
+                           "lognormamlized_var.to.regress.nCount.RNA_",
+                           "pca_clusterIDs_celltype.subsets.rds"))
 
 celltype_colours = c("Epiblast" = "#635547",
                      "Primitive Streak" = "#DABE99",
@@ -255,7 +261,7 @@ ggsave(filename = paste0(resDir, '/mouse_gastrulation_selectedCellTypes_umap_Fox
 
 saveRDS(sub.obj, file = paste0(RdataDir, 'seuratObject_EmbryoAtlasData_subset_celltypes_FoxA2.Pax6.rds'))
 
-
+#sub.obj = bb
 ##########################################
 # test the umap with  only TFs and signaling molecules
 ##########################################
@@ -281,13 +287,14 @@ ggsave(filename = paste0(resDir, '/mouse_gastrulation_selectedCellTypes_tfs_umap
        width = 12, height = 12)
 
 
-saveRDS(xx, file = paste0(RdataDir, 'seuratObject_EmbryoAtlasData_subset_celltypes_FoxA2.Pax6_umap_tfs.rds'))
+saveRDS(xx, file = paste0(RdataDir, 
+                          'seuratObject_EmbryoAtlasData_subset_celltypes_FoxA2.Pax6_umap_tfs_Chan2019.rds'))
 
 ##########################################
 # processe the mNTO and embryo data  using only TFs and SPs
 ##########################################
 ref = readRDS(file = paste0(RdataDir, 
-                           'seuratObject_EmbryoAtlasData_subset_celltypes_FoxA2.Pax6_umap_tfs.rds'))
+                           'seuratObject_EmbryoAtlasData_subset_celltypes_FoxA2.Pax6_umap_tfs_Chan2019.rds'))
 
 aa = readRDS(file = paste0(RdataDir, 
                            'seuratObj_clustersFiltered_umap_RAsamples_selectUMAPparam_clusters_4save.rds'))
@@ -320,11 +327,11 @@ DimPlot(xx, group.by = 'celltype', label = TRUE)
 newxx = CreateSeuratObject(counts = xx@assays$originalexp@counts, assay = 'RNA', 
                            meta.data = xx@meta.data)
 
-refs.merged = merge(yy, y = newxx, add.cell.ids = c("mNT", "mouseGastrulation"), 
+refs.merged = merge(yy, y = xx, add.cell.ids = c("mNT", "mouseGastrulation"), 
                     project = "RA_competence", merge.data = TRUE)
 
 saveRDS(refs.merged, file = paste0(RdataDir, 
-                                   'mergedSeuratObject_EmbryoAtlasData_subsetCelltypes_mNTO_tfs.rds'))
+                                   'mergedSeuratObject_EmbryoAtlasData_subsetCelltypes_mNTO_tfs_Chan2019.rds'))
 
 
 ##########################################
@@ -337,7 +344,7 @@ ref.list <- SplitObject(refs.merged, split.by = "dataset")
 
 ref.list <- lapply(X = ref.list, FUN = function(x) {
   x <- NormalizeData(x, normalization.method = "LogNormalize")
-  x = FindVariableFeatures(x, nfeatures = 500)
+  x = FindVariableFeatures(x, nfeatures = 300)
   #x <- ScaleData(x, features = features.common, verbose = TRUE)
   #x <- RunPCA(x, features = features.common, verbose = FALSE)
 })
@@ -355,8 +362,8 @@ avg.ax = data.frame(avg.ax$RNA)
 
 cat(nrow(avg.ax), 'TFs used for correlation analysis\n')
 
-avg.nt = avg.ax[, grep('mNT_', colnames(avg.ax))]  
-avg.me = avg.ax[, grep('mNT_', colnames(avg.ax), invert = TRUE)]  
+avg.nt = avg.ax[, grep('mNT', colnames(avg.ax))]  
+avg.me = avg.ax[, grep('mNT', colnames(avg.ax), invert = TRUE)]  
 
 cort = psych::corr.test(avg.nt, avg.me, method = "spearman", 
                         adjust = "fdr", alpha = 0.05, ci = F)
@@ -397,8 +404,10 @@ cols = colorRampPalette(c(rev(RColorBrewer::brewer.pal(9, "Blues")),
 br = seq((min(cort$r)), max(abs(cort$r)), length.out = 101)
 cols = cols[!(br>max(cort$r) | br<min(cort$r))]
 
-levels_y = c('mNT_c1', 'mNT_Head', 'mNT_pFP', 
-             'mNT_eNP', 'mNT_c5', 'mNT_FP', 'mNT_NP')
+levels_y = c('mNT.c1', 'mNT.Head', 'mNT.pFP', 
+             'mNT.eNP', 'mNT.c5', 'mNT.FP', 'mNT.NP')
+
+
 levels_y = levels_y[c(length(levels_y):1)]
 
 ggplot() +
